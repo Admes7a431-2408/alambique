@@ -24,10 +24,10 @@ val AlambiqueTypography = Typography(
         lineHeight = 20.sp,
         letterSpacing = 0.sp,
     ),
-    // Cuerpo (nombre de app y texto principal en listas)
+    // Cuerpo (nombre de app prominente en la lista)
     bodyLarge = TextStyle(
         fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.Medium,
+        fontWeight = FontWeight.SemiBold,
         fontSize = 15.sp,
         lineHeight = 20.sp,
         letterSpacing = 0.sp,

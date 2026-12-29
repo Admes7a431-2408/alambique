@@ -10,6 +10,7 @@ import androidx.compose.ui.unit.dp
 data class AlambiqueShapeTokens(
     val small: RoundedCornerShape = RoundedCornerShape(8.dp),
     val medium: RoundedCornerShape = RoundedCornerShape(12.dp),
+    val cardLarge: RoundedCornerShape = RoundedCornerShape(22.dp),
     val pill: RoundedCornerShape = CircleShape,
 )
 
@@ -18,5 +19,5 @@ val AlambiqueShapes = AlambiqueShapeTokens()
 internal val MaterialAlambiqueShapes = Shapes(
     small = AlambiqueShapes.small,
     medium = AlambiqueShapes.medium,
-    large = AlambiqueShapes.medium,
+    large = AlambiqueShapes.cardLarge,
 )

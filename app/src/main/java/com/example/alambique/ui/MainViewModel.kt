@@ -7,45 +7,93 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.example.alambique.data.local.SafUriFormatter
+import com.example.alambique.data.local.ThemePreferences
 import com.example.alambique.data.repository.AndroidAppRepository
 import com.example.alambique.domain.model.AppFilter
 import com.example.alambique.domain.model.ExtractionResult
 import com.example.alambique.domain.model.InstalledApp
+import com.example.alambique.domain.model.ThemeMode
 import com.example.alambique.domain.repository.AppRepository
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+@OptIn(FlowPreview::class)
 class MainViewModel(
     private val repository: AppRepository,
+    private val themePreferences: ThemePreferences,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(MainUiState())
     val uiState: StateFlow<MainUiState> = _uiState.asStateFlow()
 
-    private var allApps: List<InstalledApp> = emptyList()
+    private val allAppsFlow = MutableStateFlow<List<InstalledApp>>(emptyList())
+    private val filterFlow = MutableStateFlow(AppFilter.USER)
+    private val searchQueryFlow = MutableStateFlow("")
+
     private var pendingAppToExtract: InstalledApp? = null
 
-    // Caché acotada en memoria para evitar cargar todos los iconos a la vez
+    // Caché acotada en memoria para evitar decodificar iconos repetidamente al hacer scroll
     private val iconCache = LruCache<String, ImageBitmap>(MAX_CACHED_ICONS)
 
     init {
+        observeThemeMode()
+        observeFilteredApps()
         loadApps()
+    }
+
+    private fun observeThemeMode() {
+        viewModelScope.launch {
+            themePreferences.themeMode.collect { mode ->
+                _uiState.update { it.copy(themeMode = mode) }
+            }
+        }
+    }
+
+    private fun observeFilteredApps() {
+        viewModelScope.launch {
+            combine(
+                allAppsFlow,
+                filterFlow,
+                searchQueryFlow.debounce(SEARCH_DEBOUNCE_MS).distinctUntilChanged(),
+            ) { apps, filter, query ->
+                val trimmedQuery = query.trim()
+                val filtered = filterApps(apps, filter, trimmedQuery)
+                trimmedQuery to filtered
+            }
+                .flowOn(Dispatchers.Default)
+                .collect { (appliedQuery, filtered) ->
+                    _uiState.update { state ->
+                        state.copy(
+                            displayedApps = filtered,
+                            appliedQuery = appliedQuery,
+                        )
+                    }
+                }
+        }
     }
 
     fun loadApps() {
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, loadError = null) }
             try {
-                val hasFolder = repository.getSavedOutputTreeUri() != null
-                allApps = repository.getInstalledApps()
+                val savedUri = repository.getSavedOutputTreeUri()
+                val apps = repository.getInstalledApps()
+                allAppsFlow.value = apps
                 _uiState.update { state ->
                     state.copy(
                         isLoading = false,
-                        hasOutputFolder = hasFolder,
-                        displayedApps = filterApps(allApps, state.selectedFilter),
+                        hasOutputFolder = savedUri != null,
+                        outputFolderPath = SafUriFormatter.formatReadablePath(savedUri),
                     )
                 }
             } catch (e: Exception) {
@@ -60,16 +108,48 @@ class MainViewModel(
     }
 
     fun onFilterSelected(filter: AppFilter) {
-        _uiState.update { state ->
-            if (state.selectedFilter == filter) {
-                state
-            } else {
-                state.copy(
-                    selectedFilter = filter,
-                    displayedApps = filterApps(allApps, filter),
-                )
-            }
+        if (filterFlow.value == filter) return
+        filterFlow.value = filter
+        _uiState.update { it.copy(selectedFilter = filter) }
+    }
+
+    fun onSearchOpen() {
+        _uiState.update { it.copy(isSearchOpen = true) }
+    }
+
+    fun onSearchQueryChanged(query: String) {
+        searchQueryFlow.value = query
+        _uiState.update { it.copy(searchQuery = query) }
+    }
+
+    fun onSearchClose() {
+        searchQueryFlow.value = ""
+        _uiState.update {
+            it.copy(
+                isSearchOpen = false,
+                searchQuery = "",
+                appliedQuery = "",
+            )
         }
+    }
+
+    fun onOpenSettings() {
+        _uiState.update { it.copy(isSettingsOpen = true) }
+    }
+
+    fun onCloseSettings() {
+        _uiState.update { it.copy(isSettingsOpen = false) }
+    }
+
+    fun onThemeModeSelected(mode: ThemeMode) {
+        viewModelScope.launch {
+            themePreferences.setThemeMode(mode)
+        }
+    }
+
+    fun onChangeFolderRequested() {
+        pendingAppToExtract = null
+        _uiState.update { it.copy(requestFolderPicker = true) }
     }
 
     suspend fun getAppIcon(packageName: String): ImageBitmap? {
@@ -89,11 +169,17 @@ class MainViewModel(
                 _uiState.update {
                     it.copy(
                         hasOutputFolder = false,
+                        outputFolderPath = null,
                         requestFolderPicker = true,
                     )
                 }
             } else {
-                _uiState.update { it.copy(hasOutputFolder = true) }
+                _uiState.update {
+                    it.copy(
+                        hasOutputFolder = true,
+                        outputFolderPath = SafUriFormatter.formatReadablePath(savedTreeUri),
+                    )
+                }
                 startExtraction(app, savedTreeUri)
             }
         }
@@ -111,7 +197,7 @@ class MainViewModel(
             _uiState.update {
                 it.copy(
                     feedback = FeedbackMessage(
-                        text = "Se canceló la selección de carpeta. No se extrajo ningún APK.",
+                        text = "Se canceló la selección de carpeta.",
                         kind = FeedbackKind.INFO,
                     ),
                 )
@@ -125,6 +211,7 @@ class MainViewModel(
                 _uiState.update {
                     it.copy(
                         hasOutputFolder = false,
+                        outputFolderPath = null,
                         feedback = FeedbackMessage(
                             text = "No se pudo guardar el permiso de acceso a la carpeta seleccionada.",
                             kind = FeedbackKind.ERROR,
@@ -134,7 +221,21 @@ class MainViewModel(
                 return@launch
             }
 
-            _uiState.update { it.copy(hasOutputFolder = true) }
+            val readablePath = SafUriFormatter.formatReadablePath(uri)
+            _uiState.update {
+                it.copy(
+                    hasOutputFolder = true,
+                    outputFolderPath = readablePath,
+                    feedback = if (app == null) {
+                        FeedbackMessage(
+                            text = "Carpeta destino actualizada.",
+                            kind = FeedbackKind.SUCCESS,
+                        )
+                    } else {
+                        it.feedback
+                    },
+                )
+            }
             if (app != null) {
                 startExtraction(app, uri)
             }
@@ -163,6 +264,7 @@ class MainViewModel(
                 is ExtractionResult.Error -> state.copy(
                     extractingPackageName = null,
                     hasOutputFolder = if (result.needsFolderRepick) false else state.hasOutputFolder,
+                    outputFolderPath = if (result.needsFolderRepick) null else state.outputFolderPath,
                     feedback = FeedbackMessage(
                         text = result.message,
                         kind = FeedbackKind.ERROR,
@@ -172,21 +274,35 @@ class MainViewModel(
         }
     }
 
-    private fun filterApps(apps: List<InstalledApp>, filter: AppFilter): List<InstalledApp> {
-        return when (filter) {
+    private fun filterApps(
+        apps: List<InstalledApp>,
+        filter: AppFilter,
+        query: String,
+    ): List<InstalledApp> {
+        val byType = when (filter) {
             AppFilter.USER -> apps.filter { !it.isSystemApp }
             AppFilter.SYSTEM -> apps.filter { it.isSystemApp }
+        }
+        if (query.isEmpty()) return byType
+        val normalized = query.lowercase()
+        return byType.filter { app ->
+            app.name.lowercase().contains(normalized) ||
+                app.packageName.lowercase().contains(normalized)
         }
     }
 
     companion object {
-        private const val MAX_CACHED_ICONS = 80
+        private const val MAX_CACHED_ICONS = 120
+        private const val SEARCH_DEBOUNCE_MS = 150L
 
         fun factory(application: Application): ViewModelProvider.Factory {
             return object : ViewModelProvider.Factory {
                 @Suppress("UNCHECKED_CAST")
                 override fun <T : ViewModel> create(modelClass: Class<T>): T {
-                    return MainViewModel(AndroidAppRepository(application)) as T
+                    return MainViewModel(
+                        repository = AndroidAppRepository(application),
+                        themePreferences = ThemePreferences(application),
+                    ) as T
                 }
             }
         }
