@@ -19,7 +19,7 @@
     <string name="icon_feedback_error">Error</string>
     <string name="icon_feedback_info">Aviso</string>
     <string name="loading_description">Cargando lista de aplicaciones</string>
-    <string name="menu_more_options">Más opciones</string>
+    <string name="settings_theme_description">Seleccionar tema de la aplicación</string>
     <string name="menu_settings">Ajustes</string>
     <string name="search_open">Buscar aplicaciones</string>
     <string name="search_placeholder">Buscar por nombre o paquete…</string>
@@ -36,7 +36,7 @@
     <string name="theme_dark">Oscuro</string>
     <string name="settings_section_about">Información de la app</string>
     <string name="about_developer_label">Desarrollador</string>
-    <string name="about_developer_value">Desarrollado por Admes</string>
+    <string name="about_developer_value">Admes Design</string>
     <string name="about_version_label">Versión</string>
     <string name="about_license_label">Licencia</string>
     <string name="about_license_value">Apache 2.0</string>

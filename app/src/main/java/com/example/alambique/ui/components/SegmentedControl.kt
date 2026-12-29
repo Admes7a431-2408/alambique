@@ -23,22 +23,21 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import com.example.alambique.R
-import com.example.alambique.domain.model.AppFilter
 import com.example.alambique.ui.theme.AlambiqueThemeTokens
 import com.example.alambique.ui.theme.rememberReduceMotion
 
 @Composable
-fun SegmentedFilterControl(
-    selectedFilter: AppFilter,
-    onFilterSelected: (AppFilter) -> Unit,
+fun <T> SegmentedControl(
+    options: List<Pair<T, String>>,
+    selectedOption: T,
+    onOptionSelected: (T) -> Unit,
+    groupContentDescription: String,
     modifier: Modifier = Modifier,
 ) {
     val colors = AlambiqueThemeTokens.colors
@@ -46,12 +45,6 @@ fun SegmentedFilterControl(
     val shapes = AlambiqueThemeTokens.shapes
     val reduceMotion = rememberReduceMotion()
     val duration = if (reduceMotion) 0 else 150
-    val groupDescription = stringResource(R.string.filter_section_description)
-
-    val options = listOf(
-        AppFilter.USER to stringResource(R.string.filter_user),
-        AppFilter.SYSTEM to stringResource(R.string.filter_system),
-    )
 
     Row(
         modifier = modifier
@@ -64,22 +57,22 @@ fun SegmentedFilterControl(
             )
             .padding(spacing.xxs)
             .selectableGroup()
-            .semantics { contentDescription = groupDescription },
+            .semantics { contentDescription = groupContentDescription },
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        options.forEach { (filter, label) ->
-            val isSelected = selectedFilter == filter
+        options.forEach { (option, label) ->
+            val isSelected = selectedOption == option
             var isFocused by remember { mutableStateOf(false) }
 
             val containerColor by animateColorAsState(
                 targetValue = if (isSelected) colors.actionPrimary else colors.surfaceSubtle,
                 animationSpec = tween(durationMillis = duration),
-                label = "filter_container",
+                label = "segment_container",
             )
             val textColor by animateColorAsState(
                 targetValue = if (isSelected) colors.onActionPrimary else colors.textSecondary,
                 animationSpec = tween(durationMillis = duration),
-                label = "filter_text",
+                label = "segment_text",
             )
 
             Box(
@@ -102,7 +95,7 @@ fun SegmentedFilterControl(
                     .onFocusChanged { isFocused = it.isFocused }
                     .clickable(
                         role = Role.Tab,
-                        onClick = { onFilterSelected(filter) },
+                        onClick = { onOptionSelected(option) },
                     )
                     .semantics { selected = isSelected }
                     .padding(horizontal = spacing.sm, vertical = spacing.xs),

@@ -45,6 +45,7 @@ import com.example.alambique.domain.model.ThemeMode
 import com.example.alambique.ui.FeedbackKind
 import com.example.alambique.ui.MainUiState
 import com.example.alambique.ui.components.AlambiqueSnackbar
+import com.example.alambique.ui.components.SegmentedControl
 import com.example.alambique.ui.theme.AlambiqueThemeTokens
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -154,52 +155,19 @@ fun SettingsScreen(
 
                 Spacer(modifier = Modifier.height(spacing.lg))
 
-                // Sección: Tema
+                // Sección: Tema (segmentado compacto de 3 opciones)
                 SectionHeader(text = stringResource(R.string.settings_section_theme))
                 Spacer(modifier = Modifier.height(spacing.xs))
-                GroupedCard {
-                    val options = listOf(
+                SegmentedControl(
+                    options = listOf(
                         ThemeMode.SYSTEM to stringResource(R.string.theme_system),
                         ThemeMode.LIGHT to stringResource(R.string.theme_light),
                         ThemeMode.DARK to stringResource(R.string.theme_dark),
-                    )
-                    options.forEachIndexed { index, (mode, label) ->
-                        val isSelected = uiState.themeMode == mode
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = spacing.minTouchTarget)
-                                .background(
-                                    if (isSelected) colors.surfaceSubtle else colors.surface,
-                                )
-                                .clickable(role = Role.RadioButton) { onThemeSelected(mode) }
-                                .padding(horizontal = spacing.md, vertical = spacing.sm),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                text = label,
-                                style = MaterialTheme.typography.bodyLarge,
-                                color = colors.textPrimary,
-                                modifier = Modifier.weight(1f),
-                            )
-                            if (isSelected) {
-                                Icon(
-                                    painter = painterResource(R.drawable.ic_check),
-                                    contentDescription = label,
-                                    tint = colors.textPrimary,
-                                    modifier = Modifier.size(spacing.statusIconSize),
-                                )
-                            }
-                        }
-                        if (index < options.lastIndex) {
-                            HorizontalDivider(
-                                modifier = Modifier.padding(horizontal = spacing.md),
-                                thickness = spacing.borderWidth,
-                                color = colors.border,
-                            )
-                        }
-                    }
-                }
+                    ),
+                    selectedOption = uiState.themeMode,
+                    onOptionSelected = onThemeSelected,
+                    groupContentDescription = stringResource(R.string.settings_theme_description),
+                )
 
                 Spacer(modifier = Modifier.height(spacing.lg))
 

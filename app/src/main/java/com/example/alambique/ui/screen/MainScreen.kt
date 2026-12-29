@@ -16,8 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -54,7 +52,7 @@ import com.example.alambique.ui.components.AppListItem
 import com.example.alambique.ui.components.AppListSkeleton
 import com.example.alambique.ui.components.EmptyOrErrorState
 import com.example.alambique.ui.components.FloatingSearchBar
-import com.example.alambique.ui.components.SegmentedFilterControl
+import com.example.alambique.ui.components.SegmentedControl
 import com.example.alambique.ui.components.StatusBanner
 import com.example.alambique.ui.theme.AlambiqueThemeTokens
 import com.example.alambique.ui.theme.rememberReduceMotion
@@ -81,7 +79,6 @@ fun MainScreen(
     val listState = rememberLazyListState()
     val snackbarHostState = remember { SnackbarHostState() }
     var activeFeedbackKind by remember { mutableStateOf(FeedbackKind.INFO) }
-    var menuExpanded by remember { mutableStateOf(false) }
 
     // Volver al inicio al alternar Usuario / Sistema
     LaunchedEffect(uiState.selectedFilter) {
@@ -108,32 +105,11 @@ fun MainScreen(
                         )
                     },
                     actions = {
-                        IconButton(onClick = { menuExpanded = true }) {
+                        IconButton(onClick = onOpenSettings) {
                             Icon(
-                                painter = painterResource(R.drawable.ic_more_vert),
-                                contentDescription = stringResource(R.string.menu_more_options),
+                                painter = painterResource(R.drawable.ic_settings_outline),
+                                contentDescription = stringResource(R.string.menu_settings),
                                 tint = colors.textPrimary,
-                            )
-                        }
-                        DropdownMenu(
-                            expanded = menuExpanded,
-                            onDismissRequest = { menuExpanded = false },
-                            containerColor = colors.surface,
-                            border = BorderStroke(spacing.borderWidth, colors.border),
-                            shape = shapes.medium,
-                        ) {
-                            DropdownMenuItem(
-                                text = {
-                                    Text(
-                                        text = stringResource(R.string.menu_settings),
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = colors.textPrimary,
-                                    )
-                                },
-                                onClick = {
-                                    menuExpanded = false
-                                    onOpenSettings()
-                                },
                             )
                         }
                     },
@@ -168,9 +144,14 @@ fun MainScreen(
                     color = colors.border,
                 )
 
-                SegmentedFilterControl(
-                    selectedFilter = uiState.selectedFilter,
-                    onFilterSelected = onFilterSelected,
+                SegmentedControl(
+                    options = listOf(
+                        AppFilter.USER to stringResource(R.string.filter_user),
+                        AppFilter.SYSTEM to stringResource(R.string.filter_system),
+                    ),
+                    selectedOption = uiState.selectedFilter,
+                    onOptionSelected = onFilterSelected,
+                    groupContentDescription = stringResource(R.string.filter_section_description),
                     modifier = Modifier.padding(
                         horizontal = spacing.md,
                         vertical = spacing.sm,
