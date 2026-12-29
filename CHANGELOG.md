@@ -2,6 +2,12 @@
 
 Todos los cambios relevantes de **Alambique** se documentan en este archivo.
 
+## [0.5.1] - 2026-12-29
+### Corregido
+- **Falso rechazo de splits puros de librerías nativas (`split_config.arm64_v8a.apk`, etc.):** en Android 16 / One UI, `PackageManager.getPackageArchiveInfo()` devuelve `null` para splits ABI que no contienen `resources.arsc` ni `classes.dex` (p. ej. Airtm, bitchat). Se añadió `BinaryManifestReader` (parser AXML mínimo en Kotlin puro, sin dependencias externas) como respaldo para leer `package` y `versionCode` (incluido `versionCodeMajor`) desde el `AndroidManifest.xml` del split.
+- `ArchiveValidationPolicy.validateApkConsistency()` mantiene la validación estricta de `packageName`, `versionCode` y firmas reales distintas, pero ya no rechaza un split cuando su `signingSha256` viene vacío por el respaldo AXML (`PackageInstaller.Session` verifica criptográficamente las firmas al confirmar).
+- Añadidos tests unitarios en `BinaryManifestReaderTest` y casos de respaldo/rechazo de splits ABI en `ArchiveValidationPolicyTest`.
+
 ## [0.5.0] - 2026-12-29
 ### Añadido
 - **Instalador nativo de paquetes (`.apk` y `.apks`):** nueva pantalla accesible desde la barra superior que permite seleccionar archivos mediante SAF, inspeccionar sus metadatos (nombre, icono, `packageName`, versión, tamaño, formato, módulos y API mínima) e instalarlos con la API nativa `PackageInstaller` de Android (sin dependencias GPL ni permisos de red/almacenamiento).

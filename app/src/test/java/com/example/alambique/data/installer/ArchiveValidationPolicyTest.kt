@@ -275,13 +275,30 @@ class ArchiveValidationPolicyTest {
             ArchiveValidationPolicy.validateApkConsistency(sigMismatch),
         )
 
-        val missingSplitSig = listOf(
+        // Splits puros de librerías nativas (p. ej. split_config.arm64_v8a.apk) pueden usar respaldo AXML
+        // sin signingSha256; PackageInstaller.Session valida la firma criptográficamente al confirmar.
+        val abiSplitFallback = listOf(
             PackageEntryInfo("base.apk", 10_000L, true, "com.example.app", 10L, sigA),
-            PackageEntryInfo("split_config.es.apk", 1_000L, false, "com.example.app", 10L, emptySet()),
+            PackageEntryInfo("split_config.arm64_v8a.apk", 50_000L, false, "com.example.app", 10L, emptySet()),
+        )
+        assertEquals(PackageValidationResult.Valid, ArchiveValidationPolicy.validateApkConsistency(abiSplitFallback))
+
+        val abiSplitWrongVersion = listOf(
+            PackageEntryInfo("base.apk", 10_000L, true, "com.example.app", 10L, sigA),
+            PackageEntryInfo("split_config.arm64_v8a.apk", 50_000L, false, "com.example.app", 99L, emptySet()),
         )
         assertInvalidCode(
-            PackageValidationCode.SIGNATURE_MISMATCH,
-            ArchiveValidationPolicy.validateApkConsistency(missingSplitSig),
+            PackageValidationCode.VERSION_CODE_MISMATCH,
+            ArchiveValidationPolicy.validateApkConsistency(abiSplitWrongVersion),
+        )
+
+        val abiSplitWrongPkg = listOf(
+            PackageEntryInfo("base.apk", 10_000L, true, "com.example.app", 10L, sigA),
+            PackageEntryInfo("split_config.arm64_v8a.apk", 50_000L, false, "com.other.app", 10L, emptySet()),
+        )
+        assertInvalidCode(
+            PackageValidationCode.PACKAGE_NAME_MISMATCH,
+            ArchiveValidationPolicy.validateApkConsistency(abiSplitWrongPkg),
         )
     }
 
