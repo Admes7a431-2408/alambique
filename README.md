@@ -2,11 +2,12 @@
 
 Utilidad Android minimalista y **100 % offline** para explorar aplicaciones instaladas, extraer sus archivos APK / Split APK (`.apks`) y reinstalarlos de forma nativa.
 
+- **Distribución actual:** directa desde **GitHub Releases** (sideloading). No se publica en Google Play por ahora.
 - **Sin anuncios, sin rastreadores y sin conexión:** cero permiso `INTERNET`, cero analítica y cero permisos amplios de almacenamiento (utiliza Storage Access Framework).
 - **Arquitectura:** Kotlin, Jetpack Compose, Material 3, MVVM (`ui`, `domain`, `data`), `StateFlow`, Coroutines en `Dispatchers.IO` y motor nativo `android.content.pm.PackageInstaller`.
-- **Identificador (`applicationId`):** `com.alambique`
+- **Identificador (`applicationId`):** `com.alambique` (`namespace` interno: `com.example.alambique`)
 - **Compatibilidad:** `minSdk 26` · `targetSdk 33` · `compileSdk 36`
-- **Versión actual:** `0.5.2` (`versionCode = 9`)
+- **Versión publicada:** `0.5.2` (`versionCode = 9`)
 
 ## Capturas
 
@@ -41,14 +42,38 @@ Solo se declaran los dos permisos estrictamente necesarios:
 - `android:allowBackup="false"`.
 - El `BroadcastReceiver` de estado de instalación tiene `android:exported="false"`.
 
-## Cómo instalar
+## Cómo instalar desde GitHub
+
+> **Estado de firma actual:** el artefacto publicado en `v0.5.2` (`Alambique-v0.5.2-debug.apk`) es un **APK firmado con clave de depuración (debug)** para pruebas directas, **no** un APK de release firmado con clave propia de distribución. Una publicación firmada futura requiere configurar y verificar primero el keystore privado.
 
 1. Ve a la sección de [**Releases**](https://github.com/Admes7a431-2408/alambique/releases/latest) y descarga el archivo `.apk` de la versión más reciente.
-2. Verifica opcionalmente su integridad comparando el hash SHA-256 publicado en las notas del release:
+2. Verifica su integridad comparando el hash SHA-256 publicado en las notas del release:
    ```bash
    sha256sum Alambique-v0.5.2-debug.apk
    ```
 3. Abre el archivo en tu dispositivo Android y permite la instalación si el sistema lo solicita.
+
+## Firma de release (distribución directa)
+
+El repositorio **no incluye** claves privadas ni contraseñas. `app/build.gradle.kts` solo firma el build `release` cuando se proporciona configuración válida mediante uno de estos dos mecanismos:
+
+### Opción 1 — Local (`keystore.properties`, ignorado por Git)
+1. Genera un keystore propio fuera del repositorio (respalda el archivo y sus contraseñas en un lugar seguro):
+   ```bash
+   keytool -genkeypair -v -keystore /ruta/segura/alambique-release.jks \
+     -keyalg RSA -keysize 2048 -validity 10000 -alias alambique
+   ```
+2. Copia `keystore.properties.example` como `keystore.properties` y rellena tus valores reales.
+3. Compila el APK firmado:
+   ```bash
+   ./gradlew assembleRelease
+   ```
+   Si no existe configuración de firma, `assembleRelease` genera un APK **sin firmar** (nunca reutiliza la clave `debug`).
+
+### Opción 2 — Variables de entorno / GitHub Actions Secrets
+En un build local, configura `ALAMBIQUE_STORE_FILE`, `ALAMBIQUE_STORE_PASSWORD`, `ALAMBIQUE_KEY_ALIAS` y `ALAMBIQUE_KEY_PASSWORD` en el entorno. `ALAMBIQUE_STORE_FILE` debe apuntar a un keystore que ya exista en esa máquina.
+
+El workflow actual de GitHub Actions **no firma ni publica releases**: solo ejecuta pruebas, compila APKs y sube el APK debug como artefacto temporal. Para firmar en Actions, primero habrá que guardar el keystore como un secret (por ejemplo, codificado en Base64), materializarlo en un archivo temporal durante el job y pasar su ruta como `ALAMBIQUE_STORE_FILE`. No guardes el keystore ni sus contraseñas en el repositorio ni en los logs.
 
 ## Cómo compilar y probar
 
@@ -57,16 +82,17 @@ Requisitos: JDK 21 (o compatible con Gradle 9.1 / AGP 9.0) y Android SDK con la 
 ```bash
 export JAVA_HOME=/ruta/a/tu/jdk-21
 export ANDROID_HOME=/ruta/a/tu/android-sdk
-./gradlew testDebugUnitTest assembleDebug
+./gradlew testDebugUnitTest assembleDebug assembleRelease
 ```
 
 - Tests unitarios: `22` pruebas JUnit 4 puras JVM (`ArchiveValidationPolicyTest`, `BinaryManifestReaderTest`, `ApkFileNameFormatterTest`).
-- APK generado: `app/build/outputs/apk/debug/app-debug.apk`.
+- CI en GitHub Actions: `.github/workflows/ci.yml` ejecuta pruebas unitarias y compila `debug` + `release` sin firmar con permisos `contents: read`.
 
 ## TODO
 
 - [ ] Adaptadores para `.xapk`, `.apkm` y `.zip` genéricos (previsto para V0.6.0)
 - [ ] Evaluación de soporte para `.aab`
+- [ ] Firma de release con keystore propio respaldado para futuras publicaciones
 - [ ] Ordenamiento
 - [ ] Selección múltiple
 - [ ] Plantilla de nombre de archivo

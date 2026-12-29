@@ -2,13 +2,19 @@
 
 Todos los cambios relevantes de **Alambique** se documentan en este archivo.
 
+## [Unreleased]
+### Cambiado
+- Configuración opcional de firma para builds `release`: si no se dan credenciales, el APK queda sin firmar; una configuración incompleta o una ruta de keystore inválida hace fallar el build.
+- El workflow de CI compila APKs `debug` y `release` sin firmar, con permisos mínimos, y guarda el APK `debug` como artefacto temporal durante 14 días.
+- README ampliado con los límites actuales de firma y distribución directa desde GitHub.
+
 ## [0.5.2] - 2026-12-29
 ### Cambiado
-- `applicationId` definitivo actualizado a `com.alambique`.
+- `applicationId` definitivo actualizado a `com.alambique` (`namespace` interno mantenido en `com.example.alambique`).
 - `targetSdk` ajustado a `33` (`minSdk = 26`, `compileSdk = 36`).
-- Documentación actualizada en `README.md` con guía de instalación desde GitHub Releases y verificación de integridad.
+- Documentación actualizada en `README.md` con guía de instalación desde GitHub Releases y verificación SHA-256.
 - Añadido workflow de integración continua (`.github/workflows/ci.yml`) para ejecutar tests unitarios y compilación en cada push o PR a `main`.
-- Release `v0.5.2` publicado con el APK adjunto y su suma SHA-256.
+- Release `v0.5.2` publicado con el APK de prueba (`Alambique-v0.5.2-debug.apk`, firmado con clave debug) y su suma SHA-256.
 
 ## [0.5.1] - 2026-12-29
 ### Corregido
