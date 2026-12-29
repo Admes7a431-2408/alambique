@@ -3,11 +3,18 @@
     <string name="app_name">Alambique</string>
     <string name="filter_user">Usuario</string>
     <string name="filter_system">Sistema</string>
+    <string name="filter_section_description">Filtrar aplicaciones por tipo</string>
+    <string name="empty_title">Sin aplicaciones</string>
     <string name="empty_list">No se encontraron aplicaciones en esta categoría.</string>
+    <string name="error_title">No se pudo cargar la lista</string>
+    <string name="no_folder_title">Sin carpeta destino</string>
+    <string name="no_folder_description">Al tocar una aplicación se te pedirá elegir dónde guardar sus APK.</string>
     <string name="version_format">v%1$s (%2$d)</string>
     <string name="version_code_only">código %1$d</string>
-    <string name="folder_cancelled">Se canceló la selección de carpeta. No se extrajo ningún APK.</string>
-    <string name="folder_permission_error">No se pudo guardar el permiso de acceso a la carpeta seleccionada.</string>
-    <string name="extracting_app">Extrayendo %1$s…</string>
-    <string name="extract_success">APK guardado: %1$s</string>
+    <string name="extracting_description">Extrayendo %1$s</string>
+    <string name="icon_app_description">Icono de %1$s</string>
+    <string name="icon_feedback_success">Éxito</string>
+    <string name="icon_feedback_error">Error</string>
+    <string name="icon_feedback_info">Aviso</string>
+    <string name="loading_description">Cargando lista de aplicaciones</string>
 </resources>
