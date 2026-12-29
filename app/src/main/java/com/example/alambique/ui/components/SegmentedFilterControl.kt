@@ -28,6 +28,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import com.example.alambique.R
 import com.example.alambique.domain.model.AppFilter
@@ -71,12 +72,12 @@ fun SegmentedFilterControl(
             var isFocused by remember { mutableStateOf(false) }
 
             val containerColor by animateColorAsState(
-                targetValue = if (isSelected) colors.surface else colors.surfaceSubtle,
+                targetValue = if (isSelected) colors.actionPrimary else colors.surfaceSubtle,
                 animationSpec = tween(durationMillis = duration),
                 label = "filter_container",
             )
             val textColor by animateColorAsState(
-                targetValue = if (isSelected) colors.textPrimary else colors.textSecondary,
+                targetValue = if (isSelected) colors.onActionPrimary else colors.textSecondary,
                 animationSpec = tween(durationMillis = duration),
                 label = "filter_text",
             )
@@ -88,20 +89,14 @@ fun SegmentedFilterControl(
                     .clip(shapes.pill)
                     .background(containerColor)
                     .then(
-                        when {
-                            isFocused -> Modifier.border(
+                        if (isFocused) {
+                            Modifier.border(
                                 width = spacing.focusBorderWidth,
                                 color = colors.focus,
                                 shape = shapes.pill,
                             )
-
-                            isSelected -> Modifier.border(
-                                width = spacing.borderWidth,
-                                color = colors.border,
-                                shape = shapes.pill,
-                            )
-
-                            else -> Modifier
+                        } else {
+                            Modifier
                         },
                     )
                     .onFocusChanged { isFocused = it.isFocused }
@@ -115,7 +110,9 @@ fun SegmentedFilterControl(
             ) {
                 Text(
                     text = label,
-                    style = MaterialTheme.typography.labelLarge,
+                    style = MaterialTheme.typography.labelLarge.copy(
+                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                    ),
                     color = textColor,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
