@@ -39,10 +39,12 @@ class MainViewModel(
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, loadError = null) }
             try {
+                val hasFolder = repository.getSavedOutputTreeUri() != null
                 allApps = repository.getInstalledApps()
                 _uiState.update { state ->
                     state.copy(
                         isLoading = false,
+                        hasOutputFolder = hasFolder,
                         displayedApps = filterApps(allApps, state.selectedFilter),
                     )
                 }
@@ -84,8 +86,14 @@ class MainViewModel(
             val savedTreeUri = repository.getSavedOutputTreeUri()
             if (savedTreeUri == null) {
                 pendingAppToExtract = app
-                _uiState.update { it.copy(requestFolderPicker = true) }
+                _uiState.update {
+                    it.copy(
+                        hasOutputFolder = false,
+                        requestFolderPicker = true,
+                    )
+                }
             } else {
+                _uiState.update { it.copy(hasOutputFolder = true) }
                 startExtraction(app, savedTreeUri)
             }
         }
@@ -102,7 +110,10 @@ class MainViewModel(
         if (uri == null) {
             _uiState.update {
                 it.copy(
-                    feedbackMessage = "Se canceló la selección de carpeta. No se extrajo ningún APK.",
+                    feedback = FeedbackMessage(
+                        text = "Se canceló la selección de carpeta. No se extrajo ningún APK.",
+                        kind = FeedbackKind.INFO,
+                    ),
                 )
             }
             return
@@ -113,12 +124,17 @@ class MainViewModel(
             if (saveResult.isFailure) {
                 _uiState.update {
                     it.copy(
-                        feedbackMessage = "No se pudo guardar el permiso de acceso a la carpeta seleccionada.",
+                        hasOutputFolder = false,
+                        feedback = FeedbackMessage(
+                            text = "No se pudo guardar el permiso de acceso a la carpeta seleccionada.",
+                            kind = FeedbackKind.ERROR,
+                        ),
                     )
                 }
                 return@launch
             }
 
+            _uiState.update { it.copy(hasOutputFolder = true) }
             if (app != null) {
                 startExtraction(app, uri)
             }
@@ -126,7 +142,7 @@ class MainViewModel(
     }
 
     fun onFeedbackConsumed() {
-        _uiState.update { it.copy(feedbackMessage = null) }
+        _uiState.update { it.copy(feedback = null) }
     }
 
     private suspend fun startExtraction(app: InstalledApp, treeUri: Uri) {
@@ -137,12 +153,20 @@ class MainViewModel(
             when (result) {
                 is ExtractionResult.Success -> state.copy(
                     extractingPackageName = null,
-                    feedbackMessage = "APK guardado: ${result.fileName}",
+                    hasOutputFolder = true,
+                    feedback = FeedbackMessage(
+                        text = "APK guardado: ${result.fileName}",
+                        kind = FeedbackKind.SUCCESS,
+                    ),
                 )
 
                 is ExtractionResult.Error -> state.copy(
                     extractingPackageName = null,
-                    feedbackMessage = result.message,
+                    hasOutputFolder = if (result.needsFolderRepick) false else state.hasOutputFolder,
+                    feedback = FeedbackMessage(
+                        text = result.message,
+                        kind = FeedbackKind.ERROR,
+                    ),
                 )
             }
         }
