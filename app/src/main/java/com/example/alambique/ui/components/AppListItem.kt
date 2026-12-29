@@ -57,11 +57,16 @@ fun AppListItem(
         value = loadIcon(app.packageName)
     }
 
-    val versionText = app.versionName
+    val baseVersionText = app.versionName
         ?.trim()
         ?.takeIf { it.isNotEmpty() && !it.equals("null", ignoreCase = true) }
         ?.let { stringResource(R.string.version_format, it, app.versionCode) }
         ?: stringResource(R.string.version_code_only, app.versionCode)
+    val versionText = if (app.isSplitApk) {
+        stringResource(R.string.version_with_split, baseVersionText, app.apkCount)
+    } else {
+        baseVersionText
+    }
 
     val rowAlpha = if (enabled || isExtracting) 1f else 0.6f
     val extractingDescription = stringResource(R.string.extracting_description, app.name)

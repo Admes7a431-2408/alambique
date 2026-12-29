@@ -30,4 +30,5 @@ data class MainUiState(
     val loadError: String? = null,
     val feedback: FeedbackMessage? = null,
     val requestFolderPicker: Boolean = false,
+    val splitNoticeApp: InstalledApp? = null,
 )

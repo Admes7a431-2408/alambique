@@ -14,7 +14,9 @@ _Pendientes — se añadirán tras definir el diseño visual._
 
 - Lista de apps instaladas con nombre, `packageName`, versión e iconos cargados de forma diferida (`LruCache` acotada).
 - Filtro para alternar entre apps de usuario y apps de sistema.
-- Extracción del APK base en segundo plano con copia en streaming (`use {}`), nombre sanitizado (`nombre_packageName_versionName_Vcódigo.apk`) y permiso persistente de carpeta.
+- Extracción en segundo plano con streaming (`use {}`):
+  - Apps independientes: guarda un `.apk` instalable directamente.
+  - Apps con Split APKs: empaqueta `base.apk` y todos los `split_*.apk` en un `.apks` (ZIP sin recompresión `STORED`) preservando firmas intactas, con aviso claro en la lista y explicación la primera vez.
 - Mensajes visibles de éxito, error o cancelación mediante `Snackbar`.
 - Tema provisional en escala de grises (sin negro puro).
 
@@ -35,7 +37,6 @@ El APK se genera en `app/build/outputs/apk/debug/app-debug.apk`.
 - [ ] Ordenamiento
 - [ ] Selección múltiple
 - [ ] Plantilla de nombre de archivo
-- [ ] Split APKs
 - [ ] Compartir
 - [ ] Inspector de app
 

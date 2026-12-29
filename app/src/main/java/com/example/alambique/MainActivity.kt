@@ -98,6 +98,8 @@ class MainActivity : ComponentActivity() {
                             onSearchQueryChange = viewModel::onSearchQueryChanged,
                             onSearchClose = viewModel::onSearchClose,
                             onFeedbackConsumed = viewModel::onFeedbackConsumed,
+                            onSplitNoticeConfirmed = viewModel::onSplitNoticeConfirmed,
+                            onSplitNoticeDismissed = viewModel::onSplitNoticeDismissed,
                             loadIcon = viewModel::getAppIcon,
                         )
                     }

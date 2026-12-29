@@ -163,25 +163,46 @@ class MainViewModel(
         if (_uiState.value.extractingPackageName != null) return
 
         viewModelScope.launch {
-            val savedTreeUri = repository.getSavedOutputTreeUri()
-            if (savedTreeUri == null) {
-                pendingAppToExtract = app
-                _uiState.update {
-                    it.copy(
-                        hasOutputFolder = false,
-                        outputFolderPath = null,
-                        requestFolderPicker = true,
-                    )
-                }
-            } else {
-                _uiState.update {
-                    it.copy(
-                        hasOutputFolder = true,
-                        outputFolderPath = SafUriFormatter.formatReadablePath(savedTreeUri),
-                    )
-                }
-                startExtraction(app, savedTreeUri)
+            if (app.isSplitApk && !repository.hasSeenSplitNotice()) {
+                _uiState.update { it.copy(splitNoticeApp = app) }
+                return@launch
             }
+            proceedWithExtraction(app)
+        }
+    }
+
+    fun onSplitNoticeConfirmed() {
+        val app = _uiState.value.splitNoticeApp ?: return
+        _uiState.update { it.copy(splitNoticeApp = null) }
+        viewModelScope.launch {
+            repository.markSplitNoticeSeen()
+            proceedWithExtraction(app)
+        }
+    }
+
+    fun onSplitNoticeDismissed() {
+        _uiState.update { it.copy(splitNoticeApp = null) }
+    }
+
+    private suspend fun proceedWithExtraction(app: InstalledApp) {
+        val savedTreeUri = repository.getSavedOutputTreeUri()
+        if (savedTreeUri == null) {
+            pendingAppToExtract = app
+            _uiState.update {
+                it.copy(
+                    hasOutputFolder = false,
+                    outputFolderPath = null,
+                    requestFolderPicker = true,
+                )
+            }
+        } else {
+            _uiState.update {
+                it.copy(
+                    hasOutputFolder = true,
+                    outputFolderPath = SafUriFormatter.formatReadablePath(savedTreeUri),
+                )
+            }
+            startExtraction(app, savedTreeUri)
         }
     }
 
@@ -256,7 +277,11 @@ class MainViewModel(
                     extractingPackageName = null,
                     hasOutputFolder = true,
                     feedback = FeedbackMessage(
-                        text = "APK guardado: ${result.fileName}",
+                        text = if (result.isSplitBundle) {
+                            "Paquete completo guardado (.apks, ${result.apkCount} archivos): ${result.fileName}"
+                        } else {
+                            "APK guardado: ${result.fileName}"
+                        },
                         kind = FeedbackKind.SUCCESS,
                     ),
                 )

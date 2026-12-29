@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -23,9 +24,11 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -69,6 +72,8 @@ fun MainScreen(
     onSearchQueryChange: (String) -> Unit,
     onSearchClose: () -> Unit,
     onFeedbackConsumed: () -> Unit,
+    onSplitNoticeConfirmed: () -> Unit,
+    onSplitNoticeDismissed: () -> Unit,
     loadIcon: suspend (String) -> ImageBitmap?,
 ) {
     val colors = AlambiqueThemeTokens.colors
@@ -88,7 +93,10 @@ fun MainScreen(
     LaunchedEffect(uiState.feedback) {
         val feedback = uiState.feedback ?: return@LaunchedEffect
         activeFeedbackKind = feedback.kind
-        snackbarHostState.showSnackbar(feedback.text)
+        snackbarHostState.showSnackbar(
+            message = feedback.text,
+            duration = SnackbarDuration.Long,
+        )
         onFeedbackConsumed()
     }
 
@@ -292,6 +300,51 @@ fun MainScreen(
                 onQueryChange = onSearchQueryChange,
                 onClose = onSearchClose,
                 modifier = Modifier.align(Alignment.BottomCenter),
+            )
+        }
+
+        val splitApp = uiState.splitNoticeApp
+        if (splitApp != null) {
+            AlertDialog(
+                onDismissRequest = onSplitNoticeDismissed,
+                containerColor = colors.surface,
+                shape = shapes.cardLarge,
+                title = {
+                    Text(
+                        text = stringResource(R.string.split_notice_title),
+                        style = MaterialTheme.typography.titleLarge,
+                        color = colors.textPrimary,
+                    )
+                },
+                text = {
+                    Text(
+                        text = stringResource(
+                            R.string.split_notice_message,
+                            splitApp.name,
+                            splitApp.apkCount,
+                        ),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colors.textSecondary,
+                    )
+                },
+                dismissButton = {
+                    TextButton(onClick = onSplitNoticeDismissed) {
+                        Text(
+                            text = stringResource(R.string.split_notice_cancel),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = colors.textSecondary,
+                        )
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = onSplitNoticeConfirmed) {
+                        Text(
+                            text = stringResource(R.string.split_notice_confirm),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = colors.textPrimary,
+                        )
+                    }
+                },
             )
         }
     }

@@ -13,6 +13,11 @@
     <string name="no_folder_description">Toca aquí para elegir dónde guardar tus APK.</string>
     <string name="version_format">v%1$s (%2$d)</string>
     <string name="version_code_only">código %1$d</string>
+    <string name="version_with_split">%1$s · Split (%2$d)</string>
+    <string name="split_notice_title">Paquete con múltiples archivos</string>
+    <string name="split_notice_message">%1$s usa Split APKs (%2$d archivos). Android no permite instalar solo el archivo base, así que Alambique guardará un paquete completo .apks con todos sus módulos intactos.\n\nPara instalar un archivo .apks necesitarás un instalador compatible (como SAI o App Manager).</string>
+    <string name="split_notice_confirm">Entendido, guardar</string>
+    <string name="split_notice_cancel">Cancelar</string>
     <string name="extracting_description">Extrayendo %1$s</string>
     <string name="icon_app_description">Icono de %1$s</string>
     <string name="icon_feedback_success">Éxito</string>
