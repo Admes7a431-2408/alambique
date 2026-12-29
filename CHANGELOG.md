@@ -2,6 +2,14 @@
 
 Todos los cambios relevantes de **Alambique** se documentan en este archivo.
 
+## [0.5.2] - 2026-12-29
+### Cambiado
+- `applicationId` definitivo actualizado a `com.alambique`.
+- `targetSdk` ajustado a `33` (`minSdk = 26`, `compileSdk = 36`).
+- Documentación actualizada en `README.md` con guía de instalación desde GitHub Releases y verificación de integridad.
+- Añadido workflow de integración continua (`.github/workflows/ci.yml`) para ejecutar tests unitarios y compilación en cada push o PR a `main`.
+- Release `v0.5.2` publicado con el APK adjunto y su suma SHA-256.
+
 ## [0.5.1] - 2026-12-29
 ### Corregido
 - **Falso rechazo de splits puros de librerías nativas (`split_config.arm64_v8a.apk`, etc.):** en Android 16 / One UI, `PackageManager.getPackageArchiveInfo()` devuelve `null` para splits ABI que no contienen `resources.arsc` ni `classes.dex` (p. ej. Airtm, bitchat). Se añadió `BinaryManifestReader` (parser AXML mínimo en Kotlin puro, sin dependencias externas) como respaldo para leer `package` y `versionCode` (incluido `versionCodeMajor`) desde el `AndroidManifest.xml` del split.

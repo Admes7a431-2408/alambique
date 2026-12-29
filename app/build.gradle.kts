@@ -9,11 +9,11 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.example.alambique"
+        applicationId = "com.alambique"
         minSdk = 26
-        targetSdk = 35
-        versionCode = 8
-        versionName = "0.5.1"
+        targetSdk = 33
+        versionCode = 9
+        versionName = "0.5.2"
     }
 
     buildTypes {

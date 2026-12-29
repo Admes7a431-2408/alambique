@@ -1,49 +1,58 @@
 # Alambique
 
-Utilidad Android minimalista para extraer e instalar paquetes de aplicaciones (`.apk` y `.apks`) sin conexión, sin anuncios y con una interfaz neutra enfocada en claridad.
+Utilidad Android minimalista y **100 % offline** para explorar aplicaciones instaladas, extraer sus archivos APK / Split APK (`.apks`) y reinstalarlos de forma nativa.
 
-- **100 % offline y sin anuncios:** sin permiso `INTERNET`, sin analítica, sin rastreadores y sin permisos amplios de almacenamiento (utiliza Storage Access Framework).
-- **Arquitectura:** Kotlin, Jetpack Compose, Material 3, MVVM (`ui`, `domain`, `data`), `StateFlow` y Coroutines en `Dispatchers.IO`.
-- **Compatibilidad:** `minSdk 26`, `targetSdk 35`.
+- **Sin anuncios, sin rastreadores y sin conexión:** cero permiso `INTERNET`, cero analítica y cero permisos amplios de almacenamiento (utiliza Storage Access Framework).
+- **Arquitectura:** Kotlin, Jetpack Compose, Material 3, MVVM (`ui`, `domain`, `data`), `StateFlow`, Coroutines en `Dispatchers.IO` y motor nativo `android.content.pm.PackageInstaller`.
+- **Identificador (`applicationId`):** `com.alambique`
+- **Compatibilidad:** `minSdk 26` · `targetSdk 33` · `compileSdk 36`
+- **Versión actual:** `0.5.2` (`versionCode = 9`)
 
 ## Capturas
 
-_Pendientes de publicación en el repositorio._
+_Pendientes de añadir al README._
 
-## Estado actual (V0.5.0)
+## Qué incluye (V0.5.2)
 
-### Extractor de paquetes
-- Lista de apps instaladas con nombre, `packageName`, versión e iconos cargados de forma diferida (`LruCache` acotada).
-- Filtro para alternar entre apps de usuario (`Usuario`) y apps de sistema (`Sistema`).
-- Búsqueda flotante con `debounce` de `150 ms` y pantalla de **Ajustes** con selector de tema (`Sistema | Claro | Oscuro`) persistido con DataStore Preferences.
-- Extracción en segundo plano con streaming (`use {}`):
-  - Apps independientes: guarda un `.apk` instalable directamente.
-  - Apps con Split APKs: empaqueta `base.apk` y todos los `split_*.apk` en un `.apks` (ZIP sin recompresión `STORED` con `CRC32`) preservando firmas intactas, con aviso en la lista y explicación la primera vez.
-- Mensajes visibles de éxito, error o cancelación mediante `Snackbar` (icono + texto).
+- **Explorador de aplicaciones:** lista de apps con nombre, `packageName`, versión, etiqueta `Split (N)` cuando corresponde e iconos cargados de forma diferida (`LruCache` acotada).
+- **Filtro y búsqueda:** alterna entre apps de usuario y sistema (`SegmentedControl` deslizante) y busca por nombre o `packageName` con `debounce` de `150 ms` desde la barra flotante.
+- **Extractor en segundo plano (`Dispatchers.IO`, streaming con `use {}`):**
+  - Apps independientes: genera un `.apk` instalable directamente.
+  - Apps con Split APKs: empaqueta `base.apk` y todos los `split_*.apk` en un `.apks` (ZIP `STORED` con `CRC32`, sin recompresión) preservando las firmas originales.
+- **Instalador nativo de paquetes (`.apk` y `.apks`):**
+  - Validación previa antes de instalar: magic bytes ZIP, bloqueo de *Zip Slip*, rechazo de duplicados, límites de entradas y tamaño, presencia de `base.apk` y coherencia de `packageName`, `versionCode` y firmas SHA-256.
+  - Lector binario AXML propio (`BinaryManifestReader`) para validar splits puros de arquitectura (`split_config.arm64_v8a.apk`, etc.) cuando `PackageManager.getPackageArchiveInfo()` devuelve `null`.
+  - Instalación mediante `PackageInstaller.Session` por streaming, respetando siempre las confirmaciones y permisos nativos de Android (sin root ni Shizuku).
+- **Ajustes y diseño *Neutro primero*:**
+  - Paleta monocromática WCAG 2.1 AA en tema claro, oscuro o sistema (persistido con DataStore Preferences).
+  - Ruta legible de la carpeta destino y acceso directo al cambio de carpeta.
+  - Icono adaptativo monocromo con soporte de iconos temáticos en Android 13+.
 
-### Instalador nativo (`.apk` y `.apks`)
-- Accesible desde el icono de instalación en la barra superior (transición *shared axis X*).
-- Selección de archivos mediante SAF (`ACTION_OPEN_DOCUMENT`) y lectura/validación sin modificar ni recomprimir APKs firmados.
-- Inspección previa con tarjeta agrupada (nombre, icono, `packageName`, versión, tamaño, formato, número de APKs y API mínima) y distintivo de validación con icono + texto.
-- Controles de seguridad: magic bytes ZIP, bloqueo de *path traversal* (Zip Slip), rechazo de entradas duplicadas, límites de cantidad de entradas y tamaño descomprimido, exigencia de `base.apk` y coherencia de `packageName`, `versionCode` y firmas SHA-256 entre el base y sus splits.
-- Instalación nativa con `android.content.pm.PackageInstaller` (API Apache 2.0 del SDK, cero código o dependencias GPL-3.0), `PendingIntent.FLAG_MUTABLE` con `Intent` explícito hacia un `BroadcastReceiver` no exportado (`InstallStatusReceiver`), limpieza de sesiones (`abandon`) y caché temporal.
+## Permisos y privacidad
 
-### Permiso `REQUEST_INSTALL_PACKAGES`
-Alambique declara únicamente los permisos mínimos necesarios (`QUERY_ALL_PACKAGES` para listar apps instaladas y `REQUEST_INSTALL_PACKAGES` para el instalador nativo).
-- **Justificación:** `REQUEST_INSTALL_PACKAGES` es requerido por Android 8.0+ para iniciar sesiones de `PackageInstaller` desde un archivo `.apk` o `.apks` elegido explícitamente por el usuario.
-- Antes de instalar, la app comprueba `canRequestPackageInstalls()`. Si el permiso no está concedido, muestra un acceso directo al ajuste del sistema (*Instalar apps desconocidas*) y **nunca** intenta instalar sin confirmación del sistema ni sin interacción del usuario.
-- No se declara `INTERNET` ni permisos de almacenamiento amplios.
+Solo se declaran los dos permisos estrictamente necesarios:
 
-### Formatos diferidos a V0.6.0
-En V0.5.0 solo se admiten `.apk` independientes y paquetes `.apks` (incluidos los exportados por Alambique y por `bundletool`). El soporte para los siguientes formatos queda previsto para **V0.6.0**:
-- `.xapk`
-- `.apkm`
-- `.zip` genéricos de splits
-- `.aab` (Android App Bundle)
+| Permiso | Justificación |
+| :--- | :--- |
+| `QUERY_ALL_PACKAGES` | Listar las aplicaciones instaladas en el dispositivo para poder inspeccionarlas y extraerlas. |
+| `REQUEST_INSTALL_PACKAGES` | Permitir que el usuario inicie la instalación nativa de archivos `.apk` y `.apks` seleccionados manualmente. |
+
+- No se declara `INTERNET`, ni `READ_EXTERNAL_STORAGE` / `WRITE_EXTERNAL_STORAGE` / `MANAGE_EXTERNAL_STORAGE`.
+- `android:allowBackup="false"`.
+- El `BroadcastReceiver` de estado de instalación tiene `android:exported="false"`.
+
+## Cómo instalar
+
+1. Ve a la sección de [**Releases**](https://github.com/Admes7a431-2408/alambique/releases/latest) y descarga el archivo `.apk` de la versión más reciente.
+2. Verifica opcionalmente su integridad comparando el hash SHA-256 publicado en las notas del release:
+   ```bash
+   sha256sum Alambique-v0.5.2-debug.apk
+   ```
+3. Abre el archivo en tu dispositivo Android y permite la instalación si el sistema lo solicita.
 
 ## Cómo compilar y probar
 
-Requisitos: JDK 17 o 21 y Android SDK con la plataforma `android-36`.
+Requisitos: JDK 21 (o compatible con Gradle 9.1 / AGP 9.0) y Android SDK con la plataforma `android-36`.
 
 ```bash
 export JAVA_HOME=/ruta/a/tu/jdk-21
@@ -51,11 +60,13 @@ export ANDROID_HOME=/ruta/a/tu/android-sdk
 ./gradlew testDebugUnitTest assembleDebug
 ```
 
-El APK se genera en `app/build/outputs/apk/debug/app-debug.apk`.
+- Tests unitarios: `22` pruebas JUnit 4 puras JVM (`ArchiveValidationPolicyTest`, `BinaryManifestReaderTest`, `ApkFileNameFormatterTest`).
+- APK generado: `app/build/outputs/apk/debug/app-debug.apk`.
 
 ## TODO
 
-- [ ] Soporte de formatos `.xapk`, `.apkm`, `.zip` y `.aab` (V0.6.0)
+- [ ] Adaptadores para `.xapk`, `.apkm` y `.zip` genéricos (previsto para V0.6.0)
+- [ ] Evaluación de soporte para `.aab`
 - [ ] Ordenamiento
 - [ ] Selección múltiple
 - [ ] Plantilla de nombre de archivo
@@ -66,3 +77,4 @@ El APK se genera en `app/build/outputs/apk/debug/app-debug.apk`.
 
 Distribuido bajo la licencia [Apache License 2.0](LICENSE).
 Copyright 2026 Admes7a431-2408.
+Desarrollado por **Admes Design**.
