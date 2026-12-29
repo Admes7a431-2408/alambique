@@ -24,8 +24,17 @@ class OutputFolderPreferences(context: Context) {
         }
     }
 
+    fun hasSeenSplitNotice(): Boolean = prefs.getBoolean(KEY_SPLIT_NOTICE_SEEN, false)
+
+    fun markSplitNoticeSeen() {
+        prefs.edit {
+            putBoolean(KEY_SPLIT_NOTICE_SEEN, true)
+        }
+    }
+
     private companion object {
         const val PREFS_NAME = "alambique_prefs"
         const val KEY_OUTPUT_TREE_URI = "output_tree_uri"
+        const val KEY_SPLIT_NOTICE_SEEN = "split_notice_seen"
     }
 }

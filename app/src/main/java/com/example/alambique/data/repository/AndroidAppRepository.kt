@@ -26,10 +26,14 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
+import java.io.BufferedOutputStream
 import java.io.File
 import java.io.FileInputStream
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
+import java.util.zip.CRC32
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 
 class AndroidAppRepository(
     context: Context,
@@ -67,6 +71,9 @@ class AndroidAppRepository(
     private fun mapPackageInfo(packageInfo: PackageInfo): InstalledApp? {
         val appInfo = packageInfo.applicationInfo ?: return null
         val sourceDir = appInfo.sourceDir ?: return null
+        val splitDirs = appInfo.splitSourceDirs
+            ?.filter { it.isNotBlank() }
+            .orEmpty()
         val cacheKey = "${packageInfo.packageName}:${packageInfo.lastUpdateTime}"
         val displayName = labelCache.getOrPut(cacheKey) {
             try {
@@ -84,6 +91,7 @@ class AndroidAppRepository(
             versionName = packageInfo.versionName,
             versionCode = getVersionCodeCompat(packageInfo),
             sourceDir = sourceDir,
+            splitSourceDirs = splitDirs,
             isSystemApp = isSystem,
         )
     }
@@ -125,16 +133,31 @@ class AndroidAppRepository(
         folderPreferences.clearTreeUri()
     }
 
+    override suspend fun hasSeenSplitNotice(): Boolean = withContext(Dispatchers.IO) {
+        folderPreferences.hasSeenSplitNotice()
+    }
+
+    override suspend fun markSplitNoticeSeen() = withContext(Dispatchers.IO) {
+        folderPreferences.markSplitNoticeSeen()
+    }
+
     override suspend fun extractApk(app: InstalledApp, treeUri: Uri): ExtractionResult =
         withContext(Dispatchers.IO) {
-            val sourceFile = File(app.sourceDir)
-            if (!sourceFile.exists() || !sourceFile.canRead()) {
+            val allSourceFiles = buildList {
+                add(File(app.sourceDir))
+                app.splitSourceDirs.forEach { add(File(it)) }
+            }
+
+            val unreadable = allSourceFiles.firstOrNull { !it.exists() || !it.canRead() }
+            if (unreadable != null) {
                 return@withContext ExtractionResult.Error(
-                    message = "No se puede leer el APK base de ${app.name}.",
+                    message = "No se puede leer el archivo ${unreadable.name} de ${app.name}.",
                 )
             }
 
+            val isSplitBundle = app.isSplitApk
             val fileName = ApkFileNameFormatter.format(app)
+            val mimeType = if (isSplitBundle) APKS_MIME_TYPE else APK_MIME_TYPE
             var createdDocumentUri: Uri? = null
 
             try {
@@ -145,7 +168,7 @@ class AndroidAppRepository(
                 createdDocumentUri = DocumentsContract.createDocument(
                     contentResolver,
                     parentDocumentUri,
-                    APK_MIME_TYPE,
+                    mimeType,
                     fileName,
                 ) ?: return@withContext ExtractionResult.Error(
                     message = "No se pudo crear el archivo de destino en la carpeta seleccionada.",
@@ -160,15 +183,21 @@ class AndroidAppRepository(
                         )
                     }
 
-                FileInputStream(sourceFile).use { input ->
-                    outputStream.use { output ->
-                        input.copyTo(output, bufferSize = STREAM_BUFFER_SIZE)
+                if (isSplitBundle) {
+                    writeStoredZipBundle(allSourceFiles, outputStream)
+                } else {
+                    FileInputStream(allSourceFiles.first()).use { input ->
+                        outputStream.use { output ->
+                            input.copyTo(output, bufferSize = STREAM_BUFFER_SIZE)
+                        }
                     }
                 }
 
                 ExtractionResult.Success(
                     appName = app.name,
                     fileName = fileName,
+                    isSplitBundle = isSplitBundle,
+                    apkCount = allSourceFiles.size,
                 )
             } catch (_: SecurityException) {
                 createdDocumentUri?.let(::tryDeleteDocument)
@@ -189,6 +218,64 @@ class AndroidAppRepository(
                 )
             }
         }
+
+    /**
+     * Empaqueta base.apk y todos los split_*.apk en un ZIP sin recompresión (STORED),
+     * preservando las firmas originales byte a byte.
+     */
+    private fun writeStoredZipBundle(
+        sourceFiles: List<File>,
+        outputStream: java.io.OutputStream,
+    ) {
+        val usedNames = mutableSetOf<String>()
+        val buffer = ByteArray(STREAM_BUFFER_SIZE)
+
+        ZipOutputStream(BufferedOutputStream(outputStream, STREAM_BUFFER_SIZE)).use { zipOut ->
+            sourceFiles.forEachIndexed { index, file ->
+                val baseEntryName = if (index == 0) "base.apk" else file.name
+                val entryName = uniqueEntryName(baseEntryName, usedNames)
+                val crc32 = computeCrc32(file, buffer)
+                val entry = ZipEntry(entryName).apply {
+                    method = ZipEntry.STORED
+                    size = file.length()
+                    compressedSize = file.length()
+                    crc = crc32
+                }
+                zipOut.putNextEntry(entry)
+                FileInputStream(file).use { input ->
+                    var read = input.read(buffer)
+                    while (read != -1) {
+                        zipOut.write(buffer, 0, read)
+                        read = input.read(buffer)
+                    }
+                }
+                zipOut.closeEntry()
+            }
+        }
+    }
+
+    private fun computeCrc32(file: File, buffer: ByteArray): Long {
+        val crc = CRC32()
+        FileInputStream(file).use { input ->
+            var read = input.read(buffer)
+            while (read != -1) {
+                crc.update(buffer, 0, read)
+                read = input.read(buffer)
+            }
+        }
+        return crc.value
+    }
+
+    private fun uniqueEntryName(candidate: String, usedNames: MutableSet<String>): String {
+        if (usedNames.add(candidate)) return candidate
+        val stem = candidate.removeSuffix(".apk")
+        var suffix = 2
+        while (true) {
+            val next = "${stem}_$suffix.apk"
+            if (usedNames.add(next)) return next
+            suffix++
+        }
+    }
 
     private fun tryDeleteDocument(uri: Uri) {
         try {
@@ -234,7 +321,8 @@ class AndroidAppRepository(
     private companion object {
         const val PERF_TAG = "AlambiquePerf"
         const val APK_MIME_TYPE = "application/vnd.android.package-archive"
-        const val STREAM_BUFFER_SIZE = 8 * 1024
+        const val APKS_MIME_TYPE = "application/octet-stream"
+        const val STREAM_BUFFER_SIZE = 16 * 1024
         const val ICON_SIZE_PX = 128
         const val LABEL_LOAD_WORKERS = 4
     }

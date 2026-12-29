@@ -11,5 +11,7 @@ interface AppRepository {
     suspend fun getSavedOutputTreeUri(): Uri?
     suspend fun saveOutputTreeUri(uri: Uri): Result<Unit>
     suspend fun clearSavedOutputTreeUri()
+    suspend fun hasSeenSplitNotice(): Boolean
+    suspend fun markSplitNoticeSeen()
     suspend fun extractApk(app: InstalledApp, treeUri: Uri): ExtractionResult
 }

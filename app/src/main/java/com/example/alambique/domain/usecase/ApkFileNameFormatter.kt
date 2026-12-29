@@ -3,13 +3,15 @@ package com.example.alambique.domain.usecase
 import com.example.alambique.domain.model.InstalledApp
 
 /**
- * Genera el nombre del APK extraído con el formato:
- * nombre_packageName_versionName_Vcódigo.apk
+ * Genera el nombre del archivo extraído:
+ * - App independiente: nombre_packageName_versionName_Vcódigo.apk
+ * - App con Split APKs: nombre_packageName_versionName_Vcódigo.apks
  *
  * Sanitiza caracteres inválidos para nombres de archivo y omite versionName si falta o es "null".
  */
 object ApkFileNameFormatter {
-    private const val EXTENSION = ".apk"
+    private const val APK_EXTENSION = ".apk"
+    private const val APKS_EXTENSION = ".apks"
     private val INVALID_CHARS_REGEX = Regex("[\\\\/:*?\"<>|\\s\\p{Cntrl}]+")
     private val MULTIPLE_UNDERSCORES_REGEX = Regex("_+")
 
@@ -30,7 +32,8 @@ object ApkFileNameFormatter {
             versionCodeSegment,
         ).joinToString(separator = "_")
 
-        return "$baseName$EXTENSION"
+        val extension = if (app.isSplitApk) APKS_EXTENSION else APK_EXTENSION
+        return "$baseName$extension"
     }
 
     private fun sanitizeSegment(raw: String): String {

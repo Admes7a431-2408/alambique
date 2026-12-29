@@ -4,6 +4,8 @@ sealed interface ExtractionResult {
     data class Success(
         val appName: String,
         val fileName: String,
+        val isSplitBundle: Boolean,
+        val apkCount: Int,
     ) : ExtractionResult
 
     data class Error(
