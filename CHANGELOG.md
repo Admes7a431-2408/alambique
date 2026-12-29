@@ -2,6 +2,17 @@
 
 Todos los cambios relevantes de **Alambique** se documentan en este archivo.
 
+## [0.5.0] - 2026-12-29
+### Añadido
+- **Instalador nativo de paquetes (`.apk` y `.apks`):** nueva pantalla accesible desde la barra superior que permite seleccionar archivos mediante SAF, inspeccionar sus metadatos (nombre, icono, `packageName`, versión, tamaño, formato, módulos y API mínima) e instalarlos con la API nativa `PackageInstaller` de Android (sin dependencias GPL ni permisos de red/almacenamiento).
+- **Validación y seguridad de archivos ZIP/APKS (`ArchiveValidationPolicy`):** comprobación de magic bytes ZIP, protección contra *path traversal* (Zip Slip), detección de entradas duplicadas, límites de cantidad y tamaño descomprimido, presencia obligatoria de `base.apk` y verificación de consistencia de `packageName`, `versionCode` y firmas SHA-256 entre el APK base y sus splits (sin recomprimir APKs firmados).
+- **Gestión de permiso `REQUEST_INSTALL_PACKAGES`:** comprobación de `canRequestPackageInstalls()` con acceso directo al ajuste del sistema para fuentes desconocidas.
+- **Receptor de estado no exportado (`InstallStatusReceiver`):** manejo completo de `STATUS_PENDING_USER_ACTION` (`PendingIntent.FLAG_MUTABLE` con `Intent` explícito), éxito, cancelación y errores con limpieza de sesión (`abandon`) y caché temporal.
+- **Tests unitarios JVM (JUnit 4):** cobertura de detección de formatos, magic bytes, Zip Slip, duplicados, límites de tamaño/entradas, ausencia de `base.apk`, consistencia de splits y formateo de nombres de archivo.
+
+### Nota de alcance
+- Los formatos `.xapk`, `.apkm`, `.zip` y `.aab` quedan diferidos para **V0.6.0**; si se seleccionan en esta versión, la interfaz informa claramente que aún no son compatibles.
+
 ## [0.4.1] - 2026-12-29
 ### Cambiado
 - Añadida breve descripción y filosofía de la app en *Información de la app*.
