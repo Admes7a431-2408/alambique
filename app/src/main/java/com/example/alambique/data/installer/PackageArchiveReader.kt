@@ -385,13 +385,21 @@ class PackageArchiveReader(
                     basePackageInfo = info
                 }
 
+                // Respaldo para splits puros de librerías nativas (p. ej. split_config.arm64_v8a.apk)
+                // donde PackageManager.getPackageArchiveInfo() devuelve null en Android 16+.
+                val fallbackManifest = if (info == null && !isBase) {
+                    readFallbackManifest(targetFile)
+                } else {
+                    null
+                }
+
                 inspectedEntries.add(
                     PackageEntryInfo(
                         entryName = raw.name,
                         sizeBytes = written,
                         isBaseApk = isBase,
-                        packageName = info?.packageName,
-                        versionCode = info?.let(::getVersionCodeCompat),
+                        packageName = info?.packageName ?: fallbackManifest?.packageName,
+                        versionCode = info?.let(::getVersionCodeCompat) ?: fallbackManifest?.versionCode,
                         signingSha256 = info?.let(::extractSigningSha256).orEmpty(),
                     ),
                 )
@@ -434,6 +442,31 @@ class PackageArchiveReader(
                 validation = consistency,
             ),
         )
+    }
+
+    private fun readFallbackManifest(apkFile: File): BinaryManifestInfo? {
+        return try {
+            ZipFile(apkFile).use { zip ->
+                val manifestEntry = zip.getEntry("AndroidManifest.xml") ?: return null
+                zip.getInputStream(manifestEntry).use { input ->
+                    val output = java.io.ByteArrayOutputStream()
+                    val buffer = ByteArray(4096)
+                    var total = 0
+                    var read = input.read(buffer)
+                    while (read != -1) {
+                        total += read
+                        if (total > BinaryManifestReader.MAX_MANIFEST_BYTES) {
+                            return null
+                        }
+                        output.write(buffer, 0, read)
+                        read = input.read(buffer)
+                    }
+                    BinaryManifestReader.readManifestInfo(output.toByteArray())
+                }
+            }
+        } catch (_: Exception) {
+            null
+        }
     }
 
     private fun readMagicHeader(file: File): ByteArray {

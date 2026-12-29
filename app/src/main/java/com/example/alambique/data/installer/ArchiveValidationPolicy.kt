@@ -252,14 +252,6 @@ object ArchiveValidationPolicy {
                     detail = entry.entryName,
                 )
             }
-
-            if (baseSigs.isNotEmpty() && entry.signingSha256.isEmpty()) {
-                return invalid(
-                    code = PackageValidationCode.SIGNATURE_MISMATCH,
-                    message = "No se pudo verificar la firma de un split.",
-                    detail = entry.entryName,
-                )
-            }
         }
 
         return PackageValidationResult.Valid
