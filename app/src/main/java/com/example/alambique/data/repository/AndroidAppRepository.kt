@@ -11,7 +11,9 @@ import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import android.net.Uri
 import android.os.Build
+import android.os.SystemClock
 import android.provider.DocumentsContract
+import android.util.Log
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import com.example.alambique.data.local.OutputFolderPreferences
@@ -20,10 +22,14 @@ import com.example.alambique.domain.model.InstalledApp
 import com.example.alambique.domain.repository.AppRepository
 import com.example.alambique.domain.usecase.ApkFileNameFormatter
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileInputStream
 import java.io.IOException
+import java.util.concurrent.ConcurrentHashMap
 
 class AndroidAppRepository(
     context: Context,
@@ -33,29 +39,53 @@ class AndroidAppRepository(
     private val contentResolver = appContext.contentResolver
     private val folderPreferences = OutputFolderPreferences(appContext)
 
+    // Caché en memoria de etiquetas por paquete + última actualización
+    private val labelCache = ConcurrentHashMap<String, String>()
+
     override suspend fun getInstalledApps(): List<InstalledApp> = withContext(Dispatchers.IO) {
+        val startMs = SystemClock.elapsedRealtime()
         val packages = getInstalledPackagesCompat()
-        packages.mapNotNull { packageInfo ->
-            val appInfo = packageInfo.applicationInfo ?: return@mapNotNull null
-            val sourceDir = appInfo.sourceDir ?: return@mapNotNull null
-            val rawLabel = try {
+        val packageFetchMs = SystemClock.elapsedRealtime() - startMs
+
+        val chunkSize = (packages.size / LABEL_LOAD_WORKERS).coerceAtLeast(1)
+        val apps = coroutineScope {
+            packages.chunked(chunkSize).map { chunk ->
+                async(Dispatchers.IO) {
+                    chunk.mapNotNull(::mapPackageInfo)
+                }
+            }.awaitAll().flatten()
+        }.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name })
+
+        val totalMs = SystemClock.elapsedRealtime() - startMs
+        Log.d(
+            PERF_TAG,
+            "Loaded ${apps.size} apps in ${totalMs}ms (pm=${packageFetchMs}ms, workers=$LABEL_LOAD_WORKERS)",
+        )
+        apps
+    }
+
+    private fun mapPackageInfo(packageInfo: PackageInfo): InstalledApp? {
+        val appInfo = packageInfo.applicationInfo ?: return null
+        val sourceDir = appInfo.sourceDir ?: return null
+        val cacheKey = "${packageInfo.packageName}:${packageInfo.lastUpdateTime}"
+        val displayName = labelCache.getOrPut(cacheKey) {
+            try {
                 packageManager.getApplicationLabel(appInfo).toString().trim()
             } catch (_: Exception) {
                 ""
-            }
-            val displayName = rawLabel.ifEmpty { packageInfo.packageName }
-            val isSystem = (appInfo.flags and ApplicationInfo.FLAG_SYSTEM) != 0 ||
-                (appInfo.flags and ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0
+            }.ifEmpty { packageInfo.packageName }
+        }
+        val isSystem = (appInfo.flags and ApplicationInfo.FLAG_SYSTEM) != 0 ||
+            (appInfo.flags and ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0
 
-            InstalledApp(
-                name = displayName,
-                packageName = packageInfo.packageName,
-                versionName = packageInfo.versionName,
-                versionCode = getVersionCodeCompat(packageInfo),
-                sourceDir = sourceDir,
-                isSystemApp = isSystem,
-            )
-        }.sortedBy { it.name.lowercase() }
+        return InstalledApp(
+            name = displayName,
+            packageName = packageInfo.packageName,
+            versionName = packageInfo.versionName,
+            versionCode = getVersionCodeCompat(packageInfo),
+            sourceDir = sourceDir,
+            isSystemApp = isSystem,
+        )
     }
 
     override suspend fun loadAppIcon(packageName: String): ImageBitmap? = withContext(Dispatchers.IO) {
@@ -202,8 +232,10 @@ class AndroidAppRepository(
     }
 
     private companion object {
+        const val PERF_TAG = "AlambiquePerf"
         const val APK_MIME_TYPE = "application/vnd.android.package-archive"
         const val STREAM_BUFFER_SIZE = 8 * 1024
         const val ICON_SIZE_PX = 128
+        const val LABEL_LOAD_WORKERS = 4
     }
 }
