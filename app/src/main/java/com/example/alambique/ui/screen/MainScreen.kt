@@ -1,6 +1,7 @@
 package com.example.alambique.ui.screen
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -258,31 +259,37 @@ fun MainScreen(
                                     shape = shapes.cardLarge,
                                 ),
                         ) {
-                            LazyColumn(
-                                state = listState,
-                                modifier = Modifier.fillMaxSize(),
-                                contentPadding = PaddingValues(bottom = 84.dp),
-                            ) {
-                                itemsIndexed(
-                                    items = uiState.displayedApps,
-                                    key = { _, app -> app.packageName },
-                                    contentType = { _, _ -> "app_row" },
-                                ) { index, app ->
-                                    AppListItem(
-                                        app = app,
-                                        isExtracting = uiState.extractingPackageName == app.packageName,
-                                        enabled = !isBusy,
-                                        loadIcon = loadIcon,
-                                        onClick = { onAppClicked(app) },
-                                    )
-                                    if (index < uiState.displayedApps.lastIndex) {
-                                        HorizontalDivider(
-                                            modifier = Modifier.padding(
-                                                start = spacing.md + spacing.iconSize + spacing.sm,
-                                            ),
-                                            thickness = spacing.borderWidth,
-                                            color = colors.border,
+                            Crossfade(
+                                targetState = uiState.selectedFilter,
+                                animationSpec = tween(durationMillis = if (reduceMotion) 0 else 150),
+                                label = "filter_list_crossfade",
+                            ) { _ ->
+                                LazyColumn(
+                                    state = listState,
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentPadding = PaddingValues(bottom = 84.dp),
+                                ) {
+                                    itemsIndexed(
+                                        items = uiState.displayedApps,
+                                        key = { _, app -> app.packageName },
+                                        contentType = { _, _ -> "app_row" },
+                                    ) { index, app ->
+                                        AppListItem(
+                                            app = app,
+                                            isExtracting = uiState.extractingPackageName == app.packageName,
+                                            enabled = !isBusy,
+                                            loadIcon = loadIcon,
+                                            onClick = { onAppClicked(app) },
                                         )
+                                        if (index < uiState.displayedApps.lastIndex) {
+                                            HorizontalDivider(
+                                                modifier = Modifier.padding(
+                                                    start = spacing.md + spacing.iconSize + spacing.sm,
+                                                ),
+                                                thickness = spacing.borderWidth,
+                                                color = colors.border,
+                                            )
+                                        }
                                     }
                                 }
                             }

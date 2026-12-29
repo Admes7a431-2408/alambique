@@ -1,10 +1,10 @@
 package com.example.alambique.ui.components
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
@@ -77,8 +77,11 @@ fun FloatingSearchBar(
             targetState = isOpen,
             contentAlignment = Alignment.CenterEnd,
             transitionSpec = {
-                (fadeIn(tween(duration)) + scaleIn(tween(duration), initialScale = 0.92f))
-                    .togetherWith(fadeOut(tween(duration)) + scaleOut(tween(duration), targetScale = 0.92f))
+                (fadeIn(tween(duration)) + expandHorizontally(tween(duration), expandFrom = Alignment.End))
+                    .togetherWith(
+                        fadeOut(tween(if (reduceMotion) 0 else 140)) +
+                            shrinkHorizontally(tween(if (reduceMotion) 0 else 160), shrinkTowards = Alignment.End),
+                    )
             },
             label = "search_morph",
         ) { searchExpanded ->

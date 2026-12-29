@@ -47,6 +47,6 @@
     <string name="about_license_value">Apache 2.0</string>
     <string name="about_repo_label">Repositorio</string>
     <string name="about_repo_value">github.com/Admes7a431-2408/alambique</string>
-    <string name="about_privacy_line">Sin anuncios, sin rastreadores, sin conexión</string>
+    <string name="about_privacy_line">Extrae tus aplicaciones instaladas (APK o .apks) y guárdalas donde tú elijas. Simple, local y sin telemetría, anuncios ni conexión.</string>
     <string name="open_link_error">No se encontró una aplicación para abrir el enlace.</string>
 </resources>

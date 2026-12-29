@@ -15,6 +15,8 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.LaunchedEffect
@@ -46,7 +48,7 @@ class MainActivity : ComponentActivity() {
                 ThemeMode.DARK -> true
             }
             val reduceMotion = rememberReduceMotion()
-            val transitionDuration = if (reduceMotion) 0 else 180
+            val transitionDuration = if (reduceMotion) 0 else 220
 
             val folderPickerLauncher = rememberLauncherForActivityResult(
                 contract = ActivityResultContracts.OpenDocumentTree(),
@@ -73,8 +75,17 @@ class MainActivity : ComponentActivity() {
                 AnimatedContent(
                     targetState = uiState.isSettingsOpen,
                     transitionSpec = {
-                        fadeIn(tween(transitionDuration))
-                            .togetherWith(fadeOut(tween(transitionDuration)))
+                        if (targetState) {
+                            (slideInHorizontally(tween(transitionDuration)) { it / 10 } + fadeIn(tween(transitionDuration)))
+                                .togetherWith(
+                                    slideOutHorizontally(tween(transitionDuration)) { -it / 10 } + fadeOut(tween(transitionDuration)),
+                                )
+                        } else {
+                            (slideInHorizontally(tween(transitionDuration)) { -it / 10 } + fadeIn(tween(transitionDuration)))
+                                .togetherWith(
+                                    slideOutHorizontally(tween(transitionDuration)) { it / 10 } + fadeOut(tween(transitionDuration)),
+                                )
+                        }
                     },
                     label = "screen_transition",
                 ) { settingsOpen ->
