@@ -32,13 +32,12 @@ El APK se genera en `app/build/outputs/apk/debug/app-debug.apk`.
 
 ## TODO
 
-- [ ] Búsqueda
 - [ ] Ordenamiento
 - [ ] Selección múltiple
+- [ ] Plantilla de nombre de archivo
 - [ ] Split APKs
 - [ ] Compartir
 - [ ] Inspector de app
-- [ ] Ajustes
 
 ## Licencia
 
