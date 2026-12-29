@@ -68,6 +68,7 @@ fun MainScreen(
     onFilterSelected: (AppFilter) -> Unit,
     onAppClicked: (InstalledApp) -> Unit,
     onChangeFolder: () -> Unit,
+    onOpenInstaller: () -> Unit,
     onOpenSettings: () -> Unit,
     onSearchOpen: () -> Unit,
     onSearchQueryChange: (String) -> Unit,
@@ -114,6 +115,13 @@ fun MainScreen(
                         )
                     },
                     actions = {
+                        IconButton(onClick = onOpenInstaller) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_install_outline),
+                                contentDescription = stringResource(R.string.menu_installer),
+                                tint = colors.textPrimary,
+                            )
+                        }
                         IconButton(onClick = onOpenSettings) {
                             Icon(
                                 painter = painterResource(R.drawable.ic_settings_outline),
